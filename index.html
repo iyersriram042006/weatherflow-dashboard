@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Real-time weather dashboard with 5-day forecast and temperature trends. Search any city worldwide." />
+  <title>WeatherFlow – Modern Weather Dashboard</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind config -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { inter: ['Inter', 'sans-serif'] },
+          colors: {
+            glass: 'rgba(255,255,255,0.08)',
+            glassBorder: 'rgba(255,255,255,0.15)',
+          },
+          backdropBlur: { glass: '20px' },
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* ── Base ── */
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+      min-height: 100vh;
+    }
+
+    /* ── Animated background orbs ── */
+    body::before, body::after {
+      content: '';
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.25;
+      pointer-events: none;
+      z-index: 0;
+    }
+    body::before {
+      width: 500px; height: 500px;
+      background: radial-gradient(circle, #7c3aed, transparent);
+      top: -100px; left: -100px;
+      animation: floatA 8s ease-in-out infinite alternate;
+    }
+    body::after {
+      width: 400px; height: 400px;
+      background: radial-gradient(circle, #3b82f6, transparent);
+      bottom: -80px; right: -80px;
+      animation: floatB 10s ease-in-out infinite alternate;
+    }
+    @keyframes floatA { to { transform: translate(60px, 60px); } }
+    @keyframes floatB { to { transform: translate(-60px, -60px); } }
+
+    /* ── Glassmorphism card ── */
+    .glass-card {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border-radius: 1.25rem;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.1);
+    }
+
+    /* ── Search bar ── */
+    #search-input {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.2);
+      backdrop-filter: blur(12px);
+      color: #fff;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    #search-input:focus {
+      outline: none;
+      border-color: rgba(139,92,246,0.8);
+      box-shadow: 0 0 0 3px rgba(139,92,246,0.25);
+    }
+    #search-input::placeholder { color: rgba(255,255,255,0.4); }
+
+    /* ── Buttons ── */
+    .btn-primary {
+      background: linear-gradient(135deg, #7c3aed, #4f46e5);
+      box-shadow: 0 4px 15px rgba(124,58,237,0.45);
+      transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s;
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(124,58,237,0.6); }
+    .btn-primary:active { transform: translateY(0); }
+
+    .btn-location {
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.2);
+      transition: background 0.15s, transform 0.15s;
+    }
+    .btn-location:hover { background: rgba(255,255,255,0.18); transform: translateY(-1px); }
+
+    /* ── History chip ── */
+    .history-chip {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.15);
+      transition: background 0.15s, border-color 0.15s, transform 0.15s;
+      cursor: pointer;
+    }
+    .history-chip:hover {
+      background: rgba(139,92,246,0.25);
+      border-color: rgba(139,92,246,0.6);
+      transform: translateY(-1px);
+    }
+
+    /* ── Forecast card ── */
+    .forecast-card {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 1rem;
+      transition: transform 0.2s, background 0.2s;
+    }
+    .forecast-card:hover { transform: translateY(-4px); background: rgba(255,255,255,0.1); }
+
+    /* ── Stat item ── */
+    .stat-item {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 0.75rem;
+      transition: background 0.15s;
+    }
+    .stat-item:hover { background: rgba(255,255,255,0.09); }
+
+    /* ── Loading spinner ── */
+    .spinner {
+      border: 3px solid rgba(255,255,255,0.15);
+      border-top-color: #7c3aed;
+      border-radius: 50%;
+      width: 40px; height: 40px;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Fade-in animation ── */
+    .fade-in { animation: fadeIn 0.4s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 3px; }
+  </style>
+</head>
+
+<body class="relative text-white overflow-x-hidden">
+
+  <!-- ══════════════════════════════════════
+       MAIN WRAPPER
+  ══════════════════════════════════════ -->
+  <div class="relative z-10 max-w-5xl mx-auto px-4 py-8 sm:py-12">
+
+    <!-- ── Header ── -->
+    <header class="text-center mb-10">
+      <div class="inline-flex items-center gap-2 mb-3">
+        <span class="text-3xl">🌤️</span>
+        <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-violet-400 via-blue-400 to-cyan-400 bg-clip-text text-transparent">
+          WeatherFlow
+        </h1>
+      </div>
+      <p class="text-sm text-white/50 font-medium tracking-widest uppercase">Real-time Weather Intelligence</p>
+    </header>
+
+    <!-- ── Search Bar ── -->
+    <div class="glass-card p-4 sm:p-5 mb-6">
+      <div class="flex flex-col sm:flex-row gap-3">
+        <div class="relative flex-1">
+          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-white/40 text-lg pointer-events-none">🔍</span>
+          <input
+            id="search-input"
+            type="text"
+            placeholder="Search city… e.g. London, Mumbai, Tokyo"
+            class="w-full pl-10 pr-4 py-3 rounded-xl text-sm font-medium"
+            aria-label="City search input"
+          />
+        </div>
+        <button
+          id="search-btn"
+          class="btn-primary text-white font-semibold px-6 py-3 rounded-xl flex items-center justify-center gap-2 text-sm"
+          aria-label="Search weather"
+        >
+          <span>⚡</span> Search
+        </button>
+        <button
+          id="location-btn"
+          class="btn-location text-white font-semibold px-4 py-3 rounded-xl flex items-center justify-center gap-2 text-sm"
+          aria-label="Use my location"
+          title="Use my current location"
+        >
+          <span>📍</span> My Location
+        </button>
+      </div>
+    </div>
+
+    <!-- ── Search History ── -->
+    <div id="search-history-section" class="mb-6 hidden">
+      <p class="text-xs text-white/40 uppercase tracking-widest mb-2 font-semibold">Recent Searches</p>
+      <div id="search-history-container" class="flex flex-wrap gap-2"></div>
+    </div>
+
+    <!-- ── Error Banner ── -->
+    <div id="error-banner" class="hidden mb-6 p-4 rounded-xl border border-red-500/30 bg-red-500/10 text-red-300 text-sm font-medium fade-in" role="alert"></div>
+
+    <!-- ── Loading State ── -->
+    <div id="loading-section" class="hidden flex-col items-center justify-center py-20 gap-4 fade-in">
+      <div class="spinner"></div>
+      <p class="text-white/50 text-sm font-medium">Fetching weather data…</p>
+    </div>
+
+    <!-- ── Main Weather Section ── -->
+    <div id="weather-section" class="hidden fade-in">
+
+      <!-- Current Weather Card -->
+      <div class="glass-card p-6 sm:p-8 mb-6">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <!-- Left: City + Temp -->
+          <div>
+            <div class="flex items-baseline gap-2">
+              <h2 id="city-name" class="text-3xl sm:text-4xl font-bold text-white"></h2>
+              <span id="country-code" class="text-white/50 font-medium text-lg"></span>
+            </div>
+            <p id="weather-description" class="text-white/60 capitalize mt-1 font-medium text-sm"></p>
+            <div class="flex items-end gap-2 mt-3">
+              <span id="temperature" class="text-6xl sm:text-7xl font-extrabold tracking-tight text-white"></span>
+              <span class="text-2xl text-white/60 font-light mb-1">°C</span>
+            </div>
+            <p id="feels-like" class="text-white/40 text-sm mt-1"></p>
+          </div>
+          <!-- Right: Icon -->
+          <div class="flex flex-col items-center sm:items-end gap-1">
+            <img id="weather-icon" src="" alt="Weather Icon" class="w-24 h-24 sm:w-32 sm:h-32 drop-shadow-2xl" />
+            <p id="local-time" class="text-white/40 text-xs font-mono"></p>
+          </div>
+        </div>
+
+        <!-- Stat Row -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6">
+          <div class="stat-item p-3 flex flex-col gap-1">
+            <span class="text-white/40 text-xs uppercase tracking-widest font-semibold">💧 Humidity</span>
+            <span id="humidity" class="text-xl font-bold text-white"></span>
+          </div>
+          <div class="stat-item p-3 flex flex-col gap-1">
+            <span class="text-white/40 text-xs uppercase tracking-widest font-semibold">💨 Wind</span>
+            <span id="wind-speed" class="text-xl font-bold text-white"></span>
+          </div>
+          <div class="stat-item p-3 flex flex-col gap-1">
+            <span class="text-white/40 text-xs uppercase tracking-widest font-semibold">👁 Visibility</span>
+            <span id="visibility" class="text-xl font-bold text-white"></span>
+          </div>
+          <div class="stat-item p-3 flex flex-col gap-1">
+            <span class="text-white/40 text-xs uppercase tracking-widest font-semibold">🌡 Pressure</span>
+            <span id="pressure" class="text-xl font-bold text-white"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chart + Forecast Row -->
+      <div class="grid grid-cols-1 lg:grid-cols-5 gap-6 mb-6">
+
+        <!-- Temperature Trend Chart (spans 3/5) -->
+        <div class="glass-card p-5 lg:col-span-3">
+          <h3 class="text-sm font-semibold text-white/60 uppercase tracking-widest mb-4">📈 Temperature Trend (Next 24h)</h3>
+          <div class="relative h-52">
+            <canvas id="temp-chart"></canvas>
+          </div>
+        </div>
+
+        <!-- Sun / Wind Card (spans 2/5) -->
+        <div class="glass-card p-5 lg:col-span-2 flex flex-col justify-between gap-4">
+          <h3 class="text-sm font-semibold text-white/60 uppercase tracking-widest">🌅 Sun & Wind</h3>
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="text-white/40 text-xs uppercase tracking-widest font-semibold mb-1">Sunrise</p>
+                <p id="sunrise" class="text-white font-bold text-lg"></p>
+              </div>
+              <span class="text-3xl">🌅</span>
+            </div>
+            <div class="w-full h-px bg-white/10"></div>
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="text-white/40 text-xs uppercase tracking-widest font-semibold mb-1">Sunset</p>
+                <p id="sunset" class="text-white font-bold text-lg"></p>
+              </div>
+              <span class="text-3xl">🌇</span>
+            </div>
+            <div class="w-full h-px bg-white/10"></div>
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="text-white/40 text-xs uppercase tracking-widest font-semibold mb-1">Wind Dir.</p>
+                <p id="wind-direction" class="text-white font-bold text-lg"></p>
+              </div>
+              <span id="wind-arrow" class="text-3xl transition-transform duration-300">🧭</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5-Day Forecast -->
+      <div class="glass-card p-5">
+        <h3 class="text-sm font-semibold text-white/60 uppercase tracking-widest mb-4">📅 5-Day Forecast</h3>
+        <div id="forecast-container" class="grid grid-cols-2 sm:grid-cols-5 gap-3"></div>
+      </div>
+
+    </div><!-- /weather-section -->
+
+    <!-- ── Footer ── -->
+    <footer class="text-center mt-10 text-white/20 text-xs font-medium">
+      Powered by <span class="text-white/40">OpenWeatherMap API</span> · WeatherFlow Dashboard
+    </footer>
+
+  </div><!-- /wrapper -->
+
+  <script src="script.js"></script>
+</body>
+</html>
